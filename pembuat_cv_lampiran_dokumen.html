@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CVBuilder Pro - Pembuat CV & Lampiran Berkas</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome CDN -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Scrollbar untuk Panel Editor & Preview */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Simulasi Kertas A4 di Layar */
+        .a4-page {
+            width: 210mm;
+            min-height: 297mm;
+            background: white;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            margin: 0 auto 2rem auto;
+            position: relative;
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+
+        /* CSS Khusus Mode Cetak / Save to PDF */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 0;
+            }
+            body, html {
+                margin: 0 !important;
+                padding: 0 !important;
+                background: white !important;
+                height: auto !important;
+                overflow: visible !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            /* Sembunyikan UI Aplikasi saat print */
+            .no-print {
+                display: none !important;
+            }
+            #app-container {
+                display: block !important;
+                height: auto !important;
+                overflow: visible !important;
+            }
+            #preview-wrapper {
+                width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                background: white !important;
+                overflow: visible !important;
+                display: block !important;
+            }
+            #preview-scaler {
+                transform: none !important;
+                width: 100% !important;
+            }
+            .a4-page {
+                width: 210mm !important;
+                height: 297mm !important;
+                min-height: 297mm !important;
+                max-height: 297mm !important;
+                margin: 0 !important;
+                box-shadow: none !important;
+                page-break-after: always !important;
+                break-after: page !important;
+                overflow: hidden !important;
+            }
+            .a4-page:last-child {
+                page-break-after: auto !important;
+                break-after: auto !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased selection:bg-blue-100 selection:text-blue-900">
+
+    <!-- Notifikasi Toast (Pengganti Alert) -->
+    <div id="toast-container" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Modal Konfirmasi Reset (Pengganti Confirm) -->
+    <div id="reset-modal" class="no-print fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 transform transition-all">
+            <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mb-4 text-xl">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900 mb-2">Kosongkan Semua Data?</h3>
+            <p class="text-sm text-slate-600 mb-6">Semua isian profil, riwayat kerja, pendidikan, dan lampiran berkas akan dihapus agar Anda bisa mulai mengisi dari awal.</p>
+            <div class="flex justify-end gap-3">
+                <button onclick="closeResetModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">Batal</button>
+                <button onclick="confirmResetData()" class="px-4 py-2.5 rounded-xl text-sm font-medium bg-rose-600 text-white hover:bg-rose-700 shadow-sm transition">Ya, Kosongkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header / Navbar Utama -->
+    <header class="no-print bg-white border-b border-slate-200 sticky top-0 z-30 px-4 lg:px-6 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white flex items-center justify-center shadow-md">
+                <i class="fa-solid fa-file-invoice text-lg"></i>
+            </div>
+            <div>
+                <h1 class="font-display font-bold text-lg text-slate-900 leading-tight">CVBuilder <span class="text-blue-600">Pro</span></h1>
+                <p class="text-xs text-slate-500 hidden sm:block">Buat CV & Gabung Lampiran Ijazah/Sertifikat dalam 1 File PDF</p>
+            </div>
+        </div>
+
+        <!-- Mobile View Switcher -->
+        <div class="flex lg:hidden bg-slate-100 p-1 rounded-xl border border-slate-200">
+            <button id="mobile-tab-editor" onclick="switchMobileView('editor')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition">
+                <i class="fa-solid fa-pen-to-square mr-1"></i> Editor
+            </button>
+            <button id="mobile-tab-preview" onclick="switchMobileView('preview')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+                <i class="fa-solid fa-eye mr-1"></i> Preview A4
+            </button>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex items-center gap-2">
+            <button onclick="loadDummyData(true)" title="Isi ulang dengan data contoh" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition flex items-center gap-1.5">
+                <i class="fa-solid fa-wand-magic-sparkles text-amber-500"></i>
+                <span class="hidden md:inline">Contoh Data</span>
+            </button>
+            <button onclick="openResetModal()" title="Kosongkan formulir" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-rose-600 hover:bg-rose-50 border border-rose-200 transition flex items-center gap-1.5">
+                <i class="fa-solid fa-trash-can"></i>
+                <span class="hidden sm:inline">Kosongkan</span>
+            </button>
+            <button onclick="printCV()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/20 transition flex items-center gap-2">
+                <i class="fa-solid fa-print"></i>
+                <span>Cetak / Simpan PDF</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Split View Container -->
+    <div id="app-container" class="flex flex-col lg:flex-row h-[calc(100vh-65px)] overflow-hidden">
+        
+        <!-- PANEL KIRI: EDITOR FORM -->
+        <aside id="editor-panel" class="no-print w-full lg:w-[460px] xl:w-[500px] bg-white border-r border-slate-200 flex flex-col h-full shrink-0 z-20">
+            
+            <!-- Navigasi Tab Editor -->
+            <div class="grid grid-cols-5 border-b border-slate-200 bg-slate-50/80 px-2 pt-2 gap-1 shrink-0">
+                <button onclick="switchEditorTab('profil')" id="tab-btn-profil" class="editor-tab-btn active flex flex-col items-center justify-center py-2.5 px-1 rounded-t-xl text-xs font-semibold border-b-2 border-blue-600 text-blue-600 bg-white transition">
+                    <i class="fa-solid fa-user text-sm mb-1"></i>
+                    <span>Profil</span>
+                </button>
+                <button onclick="switchEditorTab('pengalaman')" id="tab-btn-pengalaman" class="editor-tab-btn flex flex-col items-center justify-center py-2.5 px-1 rounded-t-xl text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition">
+                    <i class="fa-solid fa-briefcase text-sm mb-1"></i>
+                    <span>Kerja</span>
+                </button>
+                <button onclick="switchEditorTab('pendidikan')" id="tab-btn-pendidikan" class="editor-tab-btn flex flex-col items-center justify-center py-2.5 px-1 rounded-t-xl text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition">
+                    <i class="fa-solid fa-graduation-cap text-sm mb-1"></i>
+                    <span>Didik</span>
+                </button>
+                <button onclick="switchEditorTab('keahlian')" id="tab-btn-keahlian" class="editor-tab-btn flex flex-col items-center justify-center py-2.5 px-1 rounded-t-xl text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition">
+                    <i class="fa-solid fa-star text-sm mb-1"></i>
+                    <span>Skill</span>
+                </button>
+                <button onclick="switchEditorTab('lampiran')" id="tab-btn-lampiran" class="editor-tab-btn flex flex-col items-center justify-center py-2.5 px-1 rounded-t-xl text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition relative">
+                    <span id="badge-lampiran" class="absolute top-1.5 right-2 w-4 h-4 rounded-full bg-blue-600 text-white text-[10px] flex items-center justify-center font-bold">2</span>
+                    <i class="fa-solid fa-folder-open text-sm mb-1"></i>
+                    <span>Berkas</span>
+                </button>
+            </div>
+
+            <!-- Area Konten Form (Scrollable) -->
+            <div class="flex-1 overflow-y-auto p-5 space-y-6">
+                
+                <!-- TAB 1: PROFIL & TEMA -->
+                <div id="tab-content-profil" class="editor-tab-content space-y-5">
+                    <!-- Pilihan Warna Tema -->
+                    <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Warna Aksen Tema CV</label>
+                        <div class="flex flex-wrap gap-3" id="theme-selector">
+                            <button type="button" onclick="setTheme('navy')" data-theme="navy" class="theme-btn w-9 h-9 rounded-full bg-[#1e3a8a] ring-2 ring-offset-2 ring-[#1e3a8a] transition transform scale-105" title="Biru Navy"></button>
+                            <button type="button" onclick="setTheme('emerald')" data-theme="emerald" class="theme-btn w-9 h-9 rounded-full bg-[#065f46] hover:scale-105 transition" title="Hijau Zamrud"></button>
+                            <button type="button" onclick="setTheme('slate')" data-theme="slate" class="theme-btn w-9 h-9 rounded-full bg-[#1e293b] hover:scale-105 transition" title="Abu-abu Gelap"></button>
+                            <button type="button" onclick="setTheme('maroon')" data-theme="maroon" class="theme-btn w-9 h-9 rounded-full bg-[#881337] hover:scale-105 transition" title="Merah Marun"></button>
+                            <button type="button" onclick="setTheme('teal')" data-theme="teal" class="theme-btn w-9 h-9 rounded-full bg-[#115e59] hover:scale-105 transition" title="Teal Modern"></button>
+                        </div>
+                    </div>
+
+                    <!-- Unggah Pas Foto -->
+                    <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Pas Foto Profesional</label>
+                        <div class="flex items-center gap-4">
+                            <div class="relative w-20 h-20 rounded-xl bg-slate-200 border border-slate-300 overflow-hidden shrink-0 flex items-center justify-center">
+                                <img id="editor-photo-preview" src="" alt="Preview Foto" class="w-full h-full object-cover hidden">
+                                <i id="editor-photo-placeholder" class="fa-solid fa-user text-2xl text-slate-400"></i>
+                            </div>
+                            <div class="flex-1 space-y-2.5">
+                                <div class="flex flex-wrap gap-2">
+                                    <label class="cursor-pointer px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 rounded-xl text-xs font-semibold text-slate-700 shadow-sm transition inline-flex items-center gap-1.5">
+                                        <i class="fa-solid fa-camera text-blue-600"></i> Pilih Foto
+                                        <input type="file" id="input-photo" accept="image/*" class="hidden" onchange="handlePhotoUpload(event)">
+                                    </label>
+                                    <button type="button" onclick="removePhoto()" class="px-2.5 py-1.5 bg-white border border-rose-200 hover:bg-rose-50 rounded-xl text-xs font-medium text-rose-600 transition">
+                                        Hapus
+                                    </button>
+                                </div>
+                                <!-- Bentuk Foto -->
+                                <div class="flex items-center gap-2 text-xs">
+                                    <span class="text-slate-500 font-medium">Bentuk:</span>
+                                    <button type="button" id="shape-btn-rounded" onclick="setPhotoShape('rounded')" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-medium transition">Kotak</button>
+                                    <button type="button" id="shape-btn-circle" onclick="setPhotoShape('circle')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 font-medium transition">Bulat</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Data Pribadi -->
+                    <div class="space-y-3.5">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Informasi Pribadi & Kontak</h3>
+                        
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap & Gelar</label>
+                            <input type="text" id="input-nama" oninput="updateState('nama', this.value)" placeholder="Contoh: Budi Santoso, S.Kom." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Posisi yang Dilamar / Jabatan</label>
+                            <input type="text" id="input-posisi" oninput="updateState('posisi', this.value)" placeholder="Contoh: Staf Administrasi & Keuangan" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition">
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">No. HP / WhatsApp</label>
+                                <input type="text" id="input-telepon" oninput="updateState('telepon', this.value)" placeholder="0812-3456-7890" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Email Aktif</label>
+                                <input type="email" id="input-email" oninput="updateState('email', this.value)" placeholder="nama@email.com" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Alamat / Domisili</label>
+                            <input type="text" id="input-alamat" oninput="updateState('alamat', this.value)" placeholder="Jakarta Selatan, DKI Jakarta" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">LinkedIn / Portofolio / Website (Opsional)</label>
+                            <input type="text" id="input-linkedin" oninput="updateState('linkedin', this.value)" placeholder="linkedin.com/in/username" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Ringkasan Profil (Tentang Saya)</label>
+                            <textarea id="input-ringkasan" rows="4" oninput="updateState('ringkasan', this.value)" placeholder="Tuliskan deskripsi singkat mengenai latar belakang, keahlian utama, dan tujuan karier Anda..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition leading-relaxed"></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: PENGALAMAN KERJA -->
+                <div id="tab-content-pengalaman" class="editor-tab-content hidden space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-800">Pengalaman Kerja / Magang</h3>
+                            <p class="text-xs text-slate-500">Urutkan dari pengalaman terbaru</p>
+                        </div>
+                        <button type="button" onclick="addExperience()" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-plus"></i> Tambah
+                        </button>
+                    </div>
+                    <div id="experience-list-editor" class="space-y-4"></div>
+                </div>
+
+                <!-- TAB 3: PENDIDIKAN -->
+                <div id="tab-content-pendidikan" class="editor-tab-content hidden space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-800">Riwayat Pendidikan</h3>
+                            <p class="text-xs text-slate-500">Pendidikan formal terakhir & relevan</p>
+                        </div>
+                        <button type="button" onclick="addEducation()" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-plus"></i> Tambah
+                        </button>
+                    </div>
+                    <div id="education-list-editor" class="space-y-4"></div>
+                </div>
+
+                <!-- TAB 4: KEAHLIAN / SKILLS -->
+                <div id="tab-content-keahlian" class="editor-tab-content hidden space-y-4">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-800">Keahlian & Kompetensi</h3>
+                        <p class="text-xs text-slate-500 mb-3">Tambahkan hard skill maupun soft skill yang dikuasai</p>
+                        
+                        <form onsubmit="handleAddSkill(event)" class="flex gap-2">
+                            <input type="text" id="input-new-skill" placeholder="Ketik keahlian (misal: Microsoft Excel)..." class="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition">
+                                Tambah
+                            </button>
+                        </form>
+                    </div>
+
+                    <div id="skills-list-editor" class="flex flex-wrap gap-2 pt-2"></div>
+                </div>
+
+                <!-- TAB 5: LAMPIRAN BERKAS (IJAZAH, SERTIFIKAT, DLL) -->
+                <div id="tab-content-lampiran" class="editor-tab-content hidden space-y-5">
+                    <div class="bg-blue-50/80 border border-blue-200 rounded-2xl p-4">
+                        <div class="flex items-start gap-3">
+                            <div class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 mt-0.5">
+                                <i class="fa-solid fa-file-circle-plus"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-sm font-bold text-slate-900">Lampiran Dokumen Pendukung</h3>
+                                <p class="text-xs text-slate-600 mt-0.5 leading-relaxed">Unggah scan/foto <b>Ijazah, Transkrip Nilai, KTP, SKCK, atau Sertifikat</b>. Berkas otomatis disusun pada halaman A4 berikutnya setelah halaman CV.</p>
+                            </div>
+                        </div>
+
+                        <!-- Dropzone / Tombol Upload Banyak File -->
+                        <label class="mt-4 flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-blue-300 rounded-xl bg-white hover:bg-blue-50/50 cursor-pointer transition group">
+                            <div class="flex flex-col items-center justify-center pt-2 pb-3 text-center px-4">
+                                <i class="fa-solid fa-cloud-arrow-up text-2xl text-blue-500 group-hover:scale-110 transition mb-1.5"></i>
+                                <p class="text-xs font-semibold text-slate-700">Klik untuk pilih foto berkas (Bisa pilih banyak sekaligus)</p>
+                                <p class="text-[11px] text-slate-400 mt-0.5">Format: JPG, PNG, WEBP</p>
+                            </div>
+                            <input type="file" id="input-attachments" accept="image/*" multiple class="hidden" onchange="handleAttachmentsUpload(event)">
+                        </label>
+                    </div>
+
+                    <!-- Daftar Lampiran Terunggah -->
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Daftar Lampiran (<span id="attachment-count-text">0</span>)</h4>
+                        </div>
+                        <div id="attachments-list-editor" class="space-y-3"></div>
+                    </div>
+                </div>
+
+            </div>
+        </aside>
+
+        <!-- PANEL KANAN: LIVE PREVIEW KERTAS A4 -->
+        <main id="preview-wrapper" class="flex-1 bg-slate-200/80 overflow-y-auto p-4 sm:p-8 flex flex-col items-center">
+            
+            <!-- Info Bar Preview -->
+            <div class="no-print w-full max-w-[210mm] mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 bg-white/80 backdrop-blur px-4 py-2.5 rounded-xl border border-slate-300/60 shadow-sm">
+                <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span class="font-medium">Live Preview Ukuran Kertas <b>A4</b> (<span id="total-pages-indicator">2 Halaman</span>)</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="adjustZoom(-0.1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700" title="Perkecil"><i class="fa-solid fa-minus"></i></button>
+                    <span id="zoom-level-text" class="font-semibold w-11 text-center">100%</span>
+                    <button onclick="adjustZoom(0.1)" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700" title="Perbesar"><i class="fa-solid fa-plus"></i></button>
+                </div>
+            </div>
+
+            <!-- Container Skala Kertas A4 -->
+            <div id="preview-scaler" class="origin-top transition-transform duration-200">
+                
+                <!-- HALAMAN 1: CV UTAMA -->
+                <div id="cv-page-1" class="a4-page flex flex-col justify-between text-slate-800">
+                    <div>
+                        <!-- Header CV dengan Warna Tema Dinamis -->
+                        <div id="cv-header-bg" class="px-10 py-8 text-white transition-colors duration-300" style="background-color: #1e3a8a;">
+                            <div class="flex items-center gap-6">
+                                <!-- Pas Foto -->
+                                <div id="cv-photo-wrapper" class="w-28 h-28 rounded-2xl overflow-hidden border-4 border-white/25 shadow-lg shrink-0 bg-white/10 flex items-center justify-center">
+                                    <img id="cv-photo-img" src="" alt="Pas Foto" class="w-full h-full object-cover hidden">
+                                    <i id="cv-photo-fallback" class="fa-solid fa-user text-4xl text-white/60"></i>
+                                </div>
+                                
+                                <!-- Nama & Jabatan -->
+                                <div class="flex-1 min-w-0">
+                                    <h1 id="cv-preview-nama" class="font-display text-3xl font-extrabold tracking-tight leading-tight break-words">Nama Lengkap Anda</h1>
+                                    <p id="cv-preview-posisi" class="text-base font-medium text-white/90 mt-1 tracking-wide">Posisi yang Dilamar</p>
+                                    
+                                    <!-- Grid Kontak -->
+                                    <div class="mt-4 pt-3 border-t border-white/20 grid grid-cols-2 gap-y-1.5 gap-x-4 text-xs text-white/90">
+                                        <div id="wrap-telepon" class="flex items-center gap-2 truncate">
+                                            <i class="fa-solid fa-phone w-3.5 text-center opacity-80"></i>
+                                            <span id="cv-preview-telepon">-</span>
+                                        </div>
+                                        <div id="wrap-email" class="flex items-center gap-2 truncate">
+                                            <i class="fa-solid fa-envelope w-3.5 text-center opacity-80"></i>
+                                            <span id="cv-preview-email">-</span>
+                                        </div>
+                                        <div id="wrap-alamat" class="flex items-center gap-2 truncate">
+                                            <i class="fa-solid fa-location-dot w-3.5 text-center opacity-80"></i>
+                                            <span id="cv-preview-alamat">-</span>
+                                        </div>
+                                        <div id="wrap-linkedin" class="flex items-center gap-2 truncate">
+                                            <i class="fa-solid fa-globe w-3.5 text-center opacity-80"></i>
+                                            <span id="cv-preview-linkedin">-</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Body CV -->
+                        <div class="px-10 py-7 space-y-6">
+                            
+                            <!-- Ringkasan Profil -->
+                            <section id="section-ringkasan">
+                                <h2 class="cv-section-title font-display text-sm font-bold uppercase tracking-wider pb-1.5 mb-2.5 border-b-2 flex items-center gap-2" style="color: #1e3a8a; border-color: #1e3a8a;">
+                                    <i class="fa-solid fa-user-tie text-xs"></i> Profil Singkat
+                                </h2>
+                                <p id="cv-preview-ringkasan" class="text-[13px] leading-relaxed text-slate-600 text-justify whitespace-pre-line"></p>
+                            </section>
+
+                            <!-- Pengalaman Kerja -->
+                            <section id="section-pengalaman">
+                                <h2 class="cv-section-title font-display text-sm font-bold uppercase tracking-wider pb-1.5 mb-3 border-b-2 flex items-center gap-2" style="color: #1e3a8a; border-color: #1e3a8a;">
+                                    <i class="fa-solid fa-briefcase text-xs"></i> Pengalaman Kerja
+                                </h2>
+                                <div id="cv-preview-experience-list" class="space-y-4"></div>
+                            </section>
+
+                            <!-- Pendidikan & Keahlian (2 Kolom Proporsional di Bagian Bawah) -->
+                            <div class="grid grid-cols-12 gap-7 pt-1">
+                                <!-- Pendidikan (7 Kolom) -->
+                                <section id="section-pendidikan" class="col-span-7">
+                                    <h2 class="cv-section-title font-display text-sm font-bold uppercase tracking-wider pb-1.5 mb-3 border-b-2 flex items-center gap-2" style="color: #1e3a8a; border-color: #1e3a8a;">
+                                        <i class="fa-solid fa-graduation-cap text-xs"></i> Pendidikan
+                                    </h2>
+                                    <div id="cv-preview-education-list" class="space-y-3"></div>
+                                </section>
+
+                                <!-- Keahlian (5 Kolom) -->
+                                <section id="section-keahlian" class="col-span-5">
+                                    <h2 class="cv-section-title font-display text-sm font-bold uppercase tracking-wider pb-1.5 mb-3 border-b-2 flex items-center gap-2" style="color: #1e3a8a; border-color: #1e3a8a;">
+                                        <i class="fa-solid fa-layer-group text-xs"></i> Keahlian
+                                    </h2>
+                                    <div id="cv-preview-skills-list" class="flex flex-wrap gap-1.5"></div>
+                                </section>
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <!-- Footer Kecil Halaman 1 -->
+                    <div class="px-10 py-4 border-t border-slate-100 flex justify-between items-center text-[11px] text-slate-400">
+                        <span id="cv-footer-name">Curriculum Vitae</span>
+                        <span id="cv-footer-page-1">Halaman 1</span>
+                    </div>
+                </div>
+
+                <!-- HALAMAN 2 DST: CONTAINER DINAMIS UNTUK LAMPIRAN BERKAS -->
+                <div id="attachment-pages-container"></div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- JAVASCRIPT LOGIKA APLIKASI -->
+    <script>
+        // --- KONFIGURASI WARNA TEMA ---
+        const THEMES = {
+            navy: { primary: '#1e3a8a', light: '#eff6ff', border: '#bfdbfe' },
+            emerald: { primary: '#065f46', light: '#ecfdf5', border: '#a7f3d0' },
+            slate: { primary: '#1e293b', light: '#f8fafc', border: '#cbd5e1' },
+            maroon: { primary: '#881337', light: '#fff1f2', border: '#fecdd3' },
+            teal: { primary: '#115e59', light: '#f0fdfa', border: '#99f6e4' }
+        };
+
+        // --- STATE APLIKASI ---
+        let cvData = {
+            theme: 'navy',
+            photo: '',
+            photoShape: 'rounded', // 'rounded' atau 'circle'
+            nama: '',
+            posisi: '',
+            telepon: '',
+            email: '',
+            alamat: '',
+            linkedin: '',
+            ringkasan: '',
+            experiences: [],
+            educations: [],
+            skills: [],
+            attachments: [] // { id, title, imageUrl, layout: 'full' | 'half' }
+        };
+
+        let currentZoom = 1.0;
+
+        // --- HELPER: MEMBUAT GAMBAR SVG DUMMY UNTUK CONTOH IJAZAH & SERTIFIKAT ---
+        function createSampleDocumentSVG(type, title, subtitle, detail) {
+            const bg = type === 'ijazah' ? '#fdfbf7' : '#f8fafc';
+            const border = type === 'ijazah' ? '#b45309' : '#1e3a8a';
+            const svg = `
+            <svg xmlns="http://www.w3.org/2000/svg" width="800" height="560" viewBox="0 0 800 560">
+                <rect width="800" height="560" fill="${bg}"/>
+                <rect x="24" y="24" width="752" height="512" fill="none" stroke="${border}" stroke-width="6"/>
+                <rect x="34" y="34" width="732" height="492" fill="none" stroke="${border}" stroke-width="1.5" stroke-dasharray="6,4"/>
+                <circle cx="400" cy="110" r="36" fill="${border}" opacity="0.12"/>
+                <text x="400" y="118" font-family="Georgia, serif" font-size="26" font-weight="bold" fill="${border}" text-anchor="middle">RI</text>
+                <text x="400" y="185" font-family="Georgia, serif" font-size="30" font-weight="bold" fill="#1e293b" text-anchor="middle" letter-spacing="2">${title}</text>
+                <text x="400" y="220" font-family="Arial, sans-serif" font-size="15" fill="#64748b" text-anchor="middle">${subtitle}</text>
+                <line x1="220" y1="245" x2="580" y2="245" stroke="#cbd5e1" stroke-width="2"/>
+                <text x="400" y="295" font-family="Georgia, serif" font-size="24" font-weight="bold" fill="#0f172a" text-anchor="middle">Rizky Pratama Wijaya, S.E.</text>
+                <text x="400" y="335" font-family="Arial, sans-serif" font-size="16" fill="#334155" text-anchor="middle">${detail}</text>
+                <rect x="530" y="400" width="140" height="70" fill="none" stroke="#94a3b8" stroke-dasharray="4,4"/>
+                <text x="600" y="440" font-family="Arial, sans-serif" font-size="12" fill="#64748b" text-anchor="middle">Tanda Tangan &amp; Stempel</text>
+                <text x="180" y="455" font-family="Arial, sans-serif" font-size="12" fill="#64748b" text-anchor="middle">Dokumen Contoh (Ganti dengan Scan Asli)</text>
+            </svg>`;
+            return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        }
+
+        function createSampleAvatarSVG() {
+            const svg = `
+            <svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" viewBox="0 0 300 300">
+                <rect width="300" height="300" fill="#dbeafe"/>
+                <circle cx="150" cy="115" r="52" fill="#1e3a8a"/>
+                <path d="M55 290 C55 215, 245 215, 245 290" fill="#1e3a8a"/>
+                <circle cx="150" cy="112" r="44" fill="#fde68a"/>
+                <path d="M106 105 C106 60, 194 60, 194 105 C185 85, 115 85, 106 105 Z" fill="#1e293b"/>
+                <path d="M90 290 L125 205 L150 235 L175 205 L210 290 Z" fill="#ffffff"/>
+                <polygon points="150,215 142,265 150,280 158,265" fill="#dc2626"/>
+            </svg>`;
+            return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        }
+
+        // --- MUAT DATA CONTOH PROFESIONAL ---
+        function loadDummyData(showNotif = false) {
+            cvData = {
+                theme: 'navy',
+                photo: createSampleAvatarSVG(),
+                photoShape: 'rounded',
+                nama: 'Rizky Pratama Wijaya, S.E.',
+                posisi: 'Staf Administrasi Keuangan & Akuntansi',
+                telepon: '0812-8899-4422',
+                email: 'rizky.pratama@email.id',
+                alamat: 'Kebayoran Baru, Jakarta Selatan',
+                linkedin: 'linkedin.com/in/rizkypratama-se',
+                ringkasan: 'Lulusan Sarjana Ekonomi Akuntansi dengan pengalaman lebih dari 3 tahun dalam pengelolaan administrasi keuangan, penyusunan laporan pajak bulanan, serta rekonsiliasi bank. Terbiasa bekerja dengan tingkat ketelitian tinggi, menguasai Microsoft Excel tingkat lanjut dan software akuntansi Accurate, serta mampu berkolaborasi efektif dalam tim.',
+                experiences: [
+                    {
+                        id: 'exp-1',
+                        posisi: 'Staf Keuangan & Administrasi',
+                        perusahaan: 'PT Nusantara Logistik Mandiri',
+                        periode: 'Jan 2023 – Sekarang',
+                        deskripsi: '• Menyusun laporan arus kas harian, mingguan, dan bulanan perusahaan secara akurat.\n• Melakukan verifikasi invoice vendor dan memproses pembayaran tepat waktu.\n• Mengelola administrasi perpajakan (PPh 21, PPh 23, dan PPN) melalui e-Faktur.'
+                    },
+                    {
+                        id: 'exp-2',
+                        posisi: 'Admin Operasional & Billing',
+                        perusahaan: 'CV Karya Jaya Sejahtera',
+                        periode: 'Jul 2021 – Des 2022',
+                        deskripsi: '• Membuat penagihan (invoicing) kepada lebih dari 50 klien korporat setiap bulan.\n• Melakukan pengarsipan dokumen kontrak dan bukti transaksi secara digital maupun fisik.'
+                    }
+                ],
+                educations: [
+                    {
+                        id: 'edu-1',
+                        institusi: 'Universitas Indonesia',
+                        jurusan: 'S1 Akuntansi (IPK 3.72 / 4.00)',
+                        tahun: '2017 – 2021'
+                    },
+                    {
+                        id: 'edu-2',
+                        institusi: 'SMA Negeri 8 Jakarta',
+                        jurusan: 'Ilmu Pengetahuan Sosial (IPS)',
+                        tahun: '2014 – 2017'
+                    }
+                ],
+                skills: [
+                    'Microsoft Excel (VLOOKUP, Pivot)',
+                    'Accurate Accounting',
+                    'e-Faktur & Perpajakan',
+                    'Rekonsiliasi Bank',
+                    'Administrasi Perkantoran',
+                    'Teliti & Terorganisir',
+                    'Bahasa Inggris (Pasif/Aktif)'
+                ],
+                attachments: [
+                    {
+                        id: 'att-1',
+                        title: 'LAMPIRAN 1: IJAZAH SARJANA (S1) AKUNTANSI',
+                        imageUrl: createSampleDocumentSVG('ijazah', 'IJAZAH SARJANA', 'KEMENTERIAN PENDIDIKAN, KEBUDAYAAN, RISET, DAN TEKNOLOGI', 'Telah menyelesaikan studi pada Program Studi S1 Akuntansi dengan predikat Sangat Memuaskan'),
+                        layout: 'half'
+                    },
+                    {
+                        id: 'att-2',
+                        title: 'LAMPIRAN 2: SERTIFIKAT KOMPETENSI BREVET PAJAK A & B',
+                        imageUrl: createSampleDocumentSVG('sertifikat', 'SERTIFIKAT KOMPETENSI', 'IKATAN AKUNTAN INDONESIA - PELATIHAN PERPAJAKAN TERPADU', 'Dinyatakan LULUS Ujian Sertifikasi Brevet Pajak A & B Terpadu'),
+                        layout: 'half'
+                    }
+                ]
+            };
+
+            syncFormInputs();
+            renderAll();
+            if (showNotif) {
+                showToast('Data contoh profesional berhasil dimuat!', 'success');
+            }
+        }
+
+        // --- SINKRONISASI INPUT FORM DENGAN STATE ---
+        function syncFormInputs() {
+            document.getElementById('input-nama').value = cvData.nama;
+            document.getElementById('input-posisi').value = cvData.posisi;
+            document.getElementById('input-telepon').value = cvData.telepon;
+            document.getElementById('input-email').value = cvData.email;
+            document.getElementById('input-alamat').value = cvData.alamat;
+            document.getElementById('input-linkedin').value = cvData.linkedin;
+            document.getElementById('input-ringkasan').value = cvData.ringkasan;
+
+            // Update preview foto di editor
+            const editorImg = document.getElementById('editor-photo-preview');
+            const editorPlaceholder = document.getElementById('editor-photo-placeholder');
+            if (cvData.photo) {
+                editorImg.src = cvData.photo;
+                editorImg.classList.remove('hidden');
+                editorPlaceholder.classList.add('hidden');
+            } else {
+                editorImg.src = '';
+                editorImg.classList.add('hidden');
+                editorPlaceholder.classList.remove('hidden');
+            }
+
+            setPhotoShape(cvData.photoShape, false);
+            setTheme(cvData.theme, false);
+        }
+
+        // --- UPDATE STATE UMUM ---
+        function updateState(key, value) {
+            cvData[key] = value;
+            renderCVPreview();
+        }
+
+        // --- GANTI TEMA WARNA ---
+        function setTheme(themeKey, shouldRender = true) {
+            cvData.theme = themeKey;
+            const themeObj = THEMES[themeKey] || THEMES.navy;
+
+            // Update tombol warna aktif di editor
+            document.querySelectorAll('.theme-btn').forEach(btn => {
+                if (btn.dataset.theme === themeKey) {
+                    btn.classList.add('ring-2', 'ring-offset-2', 'scale-105');
+                    btn.style.setProperty('--tw-ring-color', themeObj.primary);
+                } else {
+                    btn.classList.remove('ring-2', 'ring-offset-2', 'scale-105');
+                }
+            });
+
+            if (shouldRender) renderCVPreview();
+        }
+
+        // --- UPLOAD & ATUR PAS FOTO ---
+        function handlePhotoUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                cvData.photo = e.target.result;
+                syncFormInputs();
+                renderCVPreview();
+                showToast('Pas foto berhasil diperbarui', 'success');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function removePhoto() {
+            cvData.photo = '';
+            document.getElementById('input-photo').value = '';
+            syncFormInputs();
+            renderCVPreview();
+            showToast('Pas foto dihapus', 'info');
+        }
+
+        function setPhotoShape(shape, shouldRender = true) {
+            cvData.photoShape = shape;
+            const btnRounded = document.getElementById('shape-btn-rounded');
+            const btnCircle = document.getElementById('shape-btn-circle');
+
+            if (shape === 'circle') {
+                btnCircle.className = 'px-2.5 py-1 rounded-lg bg-blue-600 text-white font-medium transition';
+                btnRounded.className = 'px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 font-medium transition';
+            } else {
+                btnRounded.className = 'px-2.5 py-1 rounded-lg bg-blue-600 text-white font-medium transition';
+                btnCircle.className = 'px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 font-medium transition';
+            }
+
+            if (shouldRender) renderCVPreview();
+        }
+
+        // --- CRUD PENGALAMAN KERJA ---
+        function addExperience() {
+            cvData.experiences.push({
+                id: 'exp-' + Date.now(),
+                posisi: '',
+                perusahaan: '',
+                periode: '',
+                deskripsi: ''
+            });
+            renderExperienceEditor();
+            renderCVPreview();
+        }
+
+        function updateExperience(index, field, value) {
+            cvData.experiences[index][field] = value;
+            renderCVPreview();
+        }
+
+        function removeExperience(index) {
+            cvData.experiences.splice(index, 1);
+            renderExperienceEditor();
+            renderCVPreview();
+        }
+
+        function renderExperienceEditor() {
+            const container = document.getElementById('experience-list-editor');
+            if (cvData.experiences.length === 0) {
+                container.innerHTML = `<div class="text-center py-8 px-4 border-2 border-dashed border-slate-200 rounded-2xl text-slate-400 text-xs">Belum ada pengalaman kerja. Klik tombol <b>+ Tambah</b> di atas.</div>`;
+                return;
+            }
+
+            container.innerHTML = cvData.experiences.map((exp, idx) => `
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-3 relative group">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-blue-600">Pengalaman #${idx + 1}</span>
+                        <button type="button" onclick="removeExperience(${idx})" class="text-slate-400 hover:text-rose-600 text-xs px-2 py-1 rounded-lg hover:bg-rose-50 transition" title="Hapus">
+                            <i class="fa-solid fa-trash"></i> Hapus
+                        </button>
+                    </div>
+                    <div>
+                        <input type="text" value="${escapeHtml(exp.posisi)}" oninput="updateExperience(${idx}, 'posisi', this.value)" placeholder="Posisi / Jabatan (misal: Staf Admin)" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <input type="text" value="${escapeHtml(exp.perusahaan)}" oninput="updateExperience(${idx}, 'perusahaan', this.value)" placeholder="Nama Perusahaan" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                        <input type="text" value="${escapeHtml(exp.periode)}" oninput="updateExperience(${idx}, 'periode', this.value)" placeholder="Periode (2022 - 2024)" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                    <div>
+                        <textarea rows="3" oninput="updateExperience(${idx}, 'deskripsi', this.value)" placeholder="Deskripsi pekerjaan & pencapaian..." class="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs leading-relaxed focus:ring-2 focus:ring-blue-500 outline-none">${escapeHtml(exp.deskripsi)}</textarea>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // --- CRUD PENDIDIKAN ---
+        function addEducation() {
+            cvData.educations.push({
+                id: 'edu-' + Date.now(),
+                institusi: '',
+                jurusan: '',
+                tahun: ''
+            });
+            renderEducationEditor();
+            renderCVPreview();
+        }
+
+        function updateEducation(index, field, value) {
+            cvData.educations[index][field] = value;
+            renderCVPreview();
+        }
+
+        function removeEducation(index) {
+            cvData.educations.splice(index, 1);
+            renderEducationEditor();
+            renderCVPreview();
+        }
+
+        function renderEducationEditor() {
+            const container = document.getElementById('education-list-editor');
+            if (cvData.educations.length === 0) {
+                container.innerHTML = `<div class="text-center py-8 px-4 border-2 border-dashed border-slate-200 rounded-2xl text-slate-400 text-xs">Belum ada riwayat pendidikan. Klik tombol <b>+ Tambah</b> di atas.</div>`;
+                return;
+            }
+
+            container.innerHTML = cvData.educations.map((edu, idx) => `
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-blue-600">Pendidikan #${idx + 1}</span>
+                        <button type="button" onclick="removeEducation(${idx})" class="text-slate-400 hover:text-rose-600 text-xs px-2 py-1 rounded-lg hover:bg-rose-50 transition">
+                            <i class="fa-solid fa-trash"></i> Hapus
+                        </button>
+                    </div>
+                    <input type="text" value="${escapeHtml(edu.institusi)}" oninput="updateEducation(${idx}, 'institusi', this.value)" placeholder="Nama Universitas / Sekolah" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                    <div class="grid grid-cols-3 gap-2">
+                        <input type="text" value="${escapeHtml(edu.jurusan)}" oninput="updateEducation(${idx}, 'jurusan', this.value)" placeholder="Jurusan / Gelar / IPK" class="col-span-2 px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                        <input type="text" value="${escapeHtml(edu.tahun)}" oninput="updateEducation(${idx}, 'tahun', this.value)" placeholder="Tahun Lulus" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // --- CRUD KEAHLIAN ---
+        function handleAddSkill(e) {
+            e.preventDefault();
+            const input = document.getElementById('input-new-skill');
+            const val = input.value.trim();
+            if (!val) return;
+            cvData.skills.push(val);
+            input.value = '';
+            renderSkillsEditor();
+            renderCVPreview();
+        }
+
+        function removeSkill(index) {
+            cvData.skills.splice(index, 1);
+            renderSkillsEditor();
+            renderCVPreview();
+        }
+
+        function renderSkillsEditor() {
+            const container = document.getElementById('skills-list-editor');
+            if (cvData.skills.length === 0) {
+                container.innerHTML = `<p class="text-xs text-slate-400 italic">Belum ada keahlian ditambahkan.</p>`;
+                return;
+            }
+            container.innerHTML = cvData.skills.map((skill, idx) => `
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-medium text-slate-700">
+                    ${escapeHtml(skill)}
+                    <button type="button" onclick="removeSkill(${idx})" class="text-slate-400 hover:text-rose-600 transition">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </span>
+            `).join('');
+        }
+
+        // --- CRUD LAMPIRAN BERKAS (IJAZAH, SERTIFIKAT, DLL) ---
+        function handleAttachmentsUpload(event) {
+            const files = Array.from(event.target.files);
+            if (!files.length) return;
+
+            let loadedCount = 0;
+            files.forEach((file, i) => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    // Ambil nama file tanpa ekstensi sebagai judul awal
+                    const cleanName = file.name.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " ").toUpperCase();
+                    const num = cvData.attachments.length + 1;
+                    cvData.attachments.push({
+                        id: 'att-' + Date.now() + '-' + i,
+                        title: `LAMPIRAN ${num}: ${cleanName}`,
+                        imageUrl: e.target.result,
+                        layout: 'half' // Default 2 berkas per halaman A4 agar hemat kertas, bisa diubah ke 1 halaman penuh
+                    });
+                    loadedCount++;
+                    if (loadedCount === files.length) {
+                        renderAttachmentsEditor();
+                        renderAttachmentPages();
+                        showToast(`${files.length} berkas lampiran berhasil ditambahkan!`, 'success');
+                    }
+                };
+                reader.readAsDataURL(file);
+            });
+
+            // Reset input file agar bisa upload file yang sama jika perlu
+            event.target.value = '';
+        }
+
+        function updateAttachment(index, field, value) {
+            cvData.attachments[index][field] = value;
+            renderAttachmentPages();
+            if (field === 'layout') renderAttachmentsEditor();
+        }
+
+        function moveAttachment(index, direction) {
+            const newIndex = index + direction;
+            if (newIndex < 0 || newIndex >= cvData.attachments.length) return;
+            const temp = cvData.attachments[index];
+            cvData.attachments[index] = cvData.attachments[newIndex];
+            cvData.attachments[newIndex] = temp;
+            renderAttachmentsEditor();
+            renderAttachmentPages();
+        }
+
+        function removeAttachment(index) {
+            cvData.attachments.splice(index, 1);
+            renderAttachmentsEditor();
+            renderAttachmentPages();
+            showToast('Lampiran dihapus', 'info');
+        }
+
+        function renderAttachmentsEditor() {
+            const container = document.getElementById('attachments-list-editor');
+            const badge = document.getElementById('badge-lampiran');
+            const countText = document.getElementById('attachment-count-text');
+
+            badge.textContent = cvData.attachments.length;
+            countText.textContent = cvData.attachments.length;
+            if (cvData.attachments.length === 0) {
+                badge.classList.add('hidden');
+            } else {
+                badge.classList.remove('hidden');
+            }
+
+            if (cvData.attachments.length === 0) {
+                container.innerHTML = `<div class="text-center py-6 px-4 border border-slate-200 rounded-2xl text-slate-400 text-xs">Belum ada berkas dilampirkan. CV hanya akan dicetak 1 halaman.</div>`;
+                return;
+            }
+
+            container.innerHTML = cvData.attachments.map((att, idx) => `
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                    <div class="flex items-start gap-3">
+                        <img src="${att.imageUrl}" alt="Thumbnail" class="w-14 h-16 object-cover rounded-lg border border-slate-300 bg-white shrink-0">
+                        <div class="flex-1 min-w-0 space-y-2">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-500 mb-0.5">Judul / Keterangan Berkas</label>
+                                <input type="text" value="${escapeHtml(att.title)}" oninput="updateAttachment(${idx}, 'title', this.value)" placeholder="Contoh: Ijazah Terakhir / Transkrip Nilai" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium focus:ring-2 focus:ring-blue-500 outline-none">
+                            </div>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <!-- Pilihan Ukuran Cetak -->
+                                <div class="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-slate-200 text-[11px]">
+                                    <button type="button" onclick="updateAttachment(${idx}, 'layout', 'half')" class="px-2 py-1 rounded-md font-medium transition ${att.layout === 'half' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'}" title="Muat 2 berkas dalam 1 halaman A4">
+                                        ½ Halaman
+                                    </button>
+                                    <button type="button" onclick="updateAttachment(${idx}, 'layout', 'full')" class="px-2 py-1 rounded-md font-medium transition ${att.layout === 'full' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'}" title="1 berkas memenuhi 1 halaman penuh A4">
+                                        1 Halaman Penuh
+                                    </button>
+                                </div>
+
+                                <!-- Tombol Urutan & Hapus -->
+                                <div class="flex items-center gap-1">
+                                    <button type="button" onclick="moveAttachment(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="w-6 h-6 rounded bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-30 flex items-center justify-center text-xs" title="Geser Naik">
+                                        <i class="fa-solid fa-arrow-up"></i>
+                                    </button>
+                                    <button type="button" onclick="moveAttachment(${idx}, 1)" ${idx === cvData.attachments.length - 1 ? 'disabled' : ''} class="w-6 h-6 rounded bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-30 flex items-center justify-center text-xs" title="Geser Turun">
+                                        <i class="fa-solid fa-arrow-down"></i>
+                                    </button>
+                                    <button type="button" onclick="removeAttachment(${idx})" class="w-6 h-6 rounded bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 flex items-center justify-center text-xs ml-1" title="Hapus Berkas">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // --- RENDER PREVIEW HALAMAN 1 (CV UTAMA) ---
+        function renderCVPreview() {
+            const themeObj = THEMES[cvData.theme] || THEMES.navy;
+
+            // Terapkan warna tema ke Header & Judul Section
+            document.getElementById('cv-header-bg').style.backgroundColor = themeObj.primary;
+            document.querySelectorAll('.cv-section-title').forEach(el => {
+                el.style.color = themeObj.primary;
+                el.style.borderColor = themeObj.primary;
+            });
+
+            // Pas Foto & Bentuk
+            const photoWrapper = document.getElementById('cv-photo-wrapper');
+            const photoImg = document.getElementById('cv-photo-img');
+            const photoFallback = document.getElementById('cv-photo-fallback');
+
+            if (cvData.photoShape === 'circle') {
+                photoWrapper.classList.remove('rounded-2xl');
+                photoWrapper.classList.add('rounded-full');
+            } else {
+                photoWrapper.classList.remove('rounded-full');
+                photoWrapper.classList.add('rounded-2xl');
+            }
+
+            if (cvData.photo) {
+                photoImg.src = cvData.photo;
+                photoImg.classList.remove('hidden');
+                photoFallback.classList.add('hidden');
+            } else {
+                photoImg.classList.add('hidden');
+                photoFallback.classList.remove('hidden');
+            }
+
+            // Data Teks Utama
+            document.getElementById('cv-preview-nama').textContent = cvData.nama || 'Nama Lengkap Anda';
+            document.getElementById('cv-preview-posisi').textContent = cvData.posisi || 'Posisi yang Dilamar';
+            document.getElementById('cv-footer-name').textContent = `Curriculum Vitae — ${cvData.nama || 'Pelamar'}`;
+
+            // Kontak (sembunyikan baris jika kosong)
+            toggleContactField('wrap-telepon', 'cv-preview-telepon', cvData.telepon);
+            toggleContactField('wrap-email', 'cv-preview-email', cvData.email);
+            toggleContactField('wrap-alamat', 'cv-preview-alamat', cvData.alamat);
+            toggleContactField('wrap-linkedin', 'cv-preview-linkedin', cvData.linkedin);
+
+            // Ringkasan Profil
+            const secRingkasan = document.getElementById('section-ringkasan');
+            if (cvData.ringkasan.trim()) {
+                secRingkasan.classList.remove('hidden');
+                document.getElementById('cv-preview-ringkasan').textContent = cvData.ringkasan;
+            } else {
+                secRingkasan.classList.add('hidden');
+            }
+
+            // Pengalaman Kerja
+            const secExp = document.getElementById('section-pengalaman');
+            const expContainer = document.getElementById('cv-preview-experience-list');
+            if (cvData.experiences.length > 0) {
+                secExp.classList.remove('hidden');
+                expContainer.innerHTML = cvData.experiences.map(exp => `
+                    <div class="relative pl-3.5 border-l-2" style="border-color: ${themeObj.border}">
+                        <div class="flex justify-between items-baseline gap-2">
+                            <h3 class="font-bold text-[14px] text-slate-900">${escapeHtml(exp.posisi || 'Posisi Jabatan')}</h3>
+                            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md shrink-0" style="background-color: ${themeObj.light}; color: ${themeObj.primary}">
+                                ${escapeHtml(exp.periode || 'Periode')}
+                            </span>
+                        </div>
+                        <p class="text-xs font-semibold text-slate-600 mt-0.5">${escapeHtml(exp.perusahaan || 'Nama Perusahaan')}</p>
+                        ${exp.deskripsi ? `<p class="text-[12.5px] text-slate-600 mt-1.5 leading-relaxed whitespace-pre-line">${escapeHtml(exp.deskripsi)}</p>` : ''}
+                    </div>
+                `).join('');
+            } else {
+                secExp.classList.add('hidden');
+            }
+
+            // Pendidikan
+            const secEdu = document.getElementById('section-pendidikan');
+            const eduContainer = document.getElementById('cv-preview-education-list');
+            if (cvData.educations.length > 0) {
+                secEdu.classList.remove('hidden');
+                eduContainer.innerHTML = cvData.educations.map(edu => `
+                    <div>
+                        <div class="flex justify-between items-baseline gap-2">
+                            <h3 class="font-bold text-[13px] text-slate-900">${escapeHtml(edu.institusi || 'Nama Institusi')}</h3>
+                            <span class="text-[11px] font-medium text-slate-500 shrink-0">${escapeHtml(edu.tahun || '')}</span>
+                        </div>
+                        <p class="text-xs text-slate-600 mt-0.5">${escapeHtml(edu.jurusan || 'Jurusan / Gelar')}</p>
+                    </div>
+                `).join('');
+            } else {
+                secEdu.classList.add('hidden');
+            }
+
+            // Keahlian
+            const secSkill = document.getElementById('section-keahlian');
+            const skillContainer = document.getElementById('cv-preview-skills-list');
+            if (cvData.skills.length > 0) {
+                secSkill.classList.remove('hidden');
+                skillContainer.innerHTML = cvData.skills.map(skill => `
+                    <span class="px-2.5 py-1 rounded-lg text-[11.5px] font-medium border" style="background-color: ${themeObj.light}; color: ${themeObj.primary}; border-color: ${themeObj.border}">
+                        ${escapeHtml(skill)}
+                    </span>
+                `).join('');
+            } else {
+                secSkill.classList.add('hidden');
+            }
+        }
+
+        function toggleContactField(wrapperId, textId, value) {
+            const wrap = document.getElementById(wrapperId);
+            const text = document.getElementById(textId);
+            if (value && value.trim()) {
+                wrap.classList.remove('hidden');
+                text.textContent = value;
+            } else {
+                wrap.classList.add('hidden');
+            }
+        }
+
+        // --- RENDER HALAMAN 2 DST (LAMPIRAN BERKAS A4 OTOMATIS) ---
+        function renderAttachmentPages() {
+            const container = document.getElementById('attachment-pages-container');
+            const themeObj = THEMES[cvData.theme] || THEMES.navy;
+
+            if (cvData.attachments.length === 0) {
+                container.innerHTML = '';
+                updatePageCounters(1);
+                return;
+            }
+
+            // Kelompokkan berkas ke dalam halaman-halaman A4
+            // Aturan: 'full' memakan 1 halaman penuh; dua buah 'half' berturut-turut digabung dalam 1 halaman A4
+            const pages = [];
+            let currentHalfBuffer = [];
+
+            cvData.attachments.forEach(att => {
+                if (att.layout === 'full') {
+                    if (currentHalfBuffer.length > 0) {
+                        pages.push([...currentHalfBuffer]);
+                        currentHalfBuffer = [];
+                    }
+                    pages.push([att]);
+                } else {
+                    currentHalfBuffer.push(att);
+                    if (currentHalfBuffer.length === 2) {
+                        pages.push([...currentHalfBuffer]);
+                        currentHalfBuffer = [];
+                    }
+                }
+            });
+
+            if (currentHalfBuffer.length > 0) {
+                pages.push([...currentHalfBuffer]);
+            }
+
+            const totalPages = 1 + pages.length;
+            updatePageCounters(totalPages);
+
+            // Render HTML setiap halaman A4 lampiran
+            container.innerHTML = pages.map((pageItems, pageIdx) => {
+                const pageNumber = pageIdx + 2;
+                const isSingleFull = pageItems.length === 1 && pageItems[0].layout === 'full';
+
+                const itemsHtml = pageItems.map(item => {
+                    const maxImgHeight = isSingleFull ? 'max-h-[225mm]' : 'max-h-[100mm]';
+                    const boxFlex = isSingleFull ? 'flex-1' : 'h-[118mm]';
+                    return `
+                        <div class="${boxFlex} flex flex-col border border-slate-200 rounded-xl overflow-hidden bg-slate-50/50">
+                            <div class="px-4 py-2 border-b border-slate-200 bg-white flex items-center justify-between">
+                                <span class="font-display font-bold text-xs tracking-wide uppercase" style="color: ${themeObj.primary}">
+                                    ${escapeHtml(item.title || 'Dokumen Lampiran')}
+                                </span>
+                                <span class="text-[10px] text-slate-400 font-medium">Lampiran Berkas</span>
+                            </div>
+                            <div class="flex-1 p-3 flex items-center justify-center bg-white overflow-hidden">
+                                <img src="${item.imageUrl}" alt="${escapeHtml(item.title)}" class="max-w-full ${maxImgHeight} object-contain rounded shadow-sm">
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="a4-page flex flex-col justify-between p-8 text-slate-800">
+                        <!-- Header Mini Halaman Lampiran -->
+                        <div class="flex items-center justify-between pb-3 mb-4 border-b-2" style="border-color: ${themeObj.primary}">
+                            <div>
+                                <span class="text-xs font-bold uppercase tracking-wider" style="color: ${themeObj.primary}">Lampiran Dokumen Pendukung</span>
+                                <p class="text-[11px] text-slate-500">${escapeHtml(cvData.nama || 'Pelamar')} — ${escapeHtml(cvData.posisi || '')}</p>
+                            </div>
+                            <span class="text-xs font-semibold px-2.5 py-1 rounded-lg" style="background-color: ${themeObj.light}; color: ${themeObj.primary}">
+                                Halaman ${pageNumber} dari ${totalPages}
+                            </span>
+                        </div>
+
+                        <!-- Konten Gambar Berkas -->
+                        <div class="flex-1 flex flex-col ${isSingleFull ? 'justify-center' : 'justify-start gap-5'}">
+                            ${itemsHtml}
+                        </div>
+
+                        <!-- Footer Halaman Lampiran -->
+                        <div class="pt-3 mt-4 border-t border-slate-100 flex justify-between items-center text-[11px] text-slate-400">
+                            <span>Curriculum Vitae &amp; Lampiran Berkas</span>
+                            <span>Halaman ${pageNumber} dari ${totalPages}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updatePageCounters(totalPages) {
+            document.getElementById('total-pages-indicator').textContent = `${totalPages} Halaman A4`;
+            document.getElementById('cv-footer-page-1').textContent = `Halaman 1 dari ${totalPages}`;
+        }
+
+        function renderAll() {
+            renderExperienceEditor();
+            renderEducationEditor();
+            renderSkillsEditor();
+            renderAttachmentsEditor();
+            renderCVPreview();
+            renderAttachmentPages();
+        }
+
+        // --- NAVIGASI TAB EDITOR ---
+        function switchEditorTab(tabName) {
+            // Update tombol tab
+            document.querySelectorAll('.editor-tab-btn').forEach(btn => {
+                btn.classList.remove('active', 'border-blue-600', 'text-blue-600', 'bg-white', 'font-semibold');
+                btn.classList.add('border-transparent', 'text-slate-500', 'font-medium');
+            });
+            const activeBtn = document.getElementById(`tab-btn-${tabName}`);
+            activeBtn.classList.add('active', 'border-blue-600', 'text-blue-600', 'bg-white', 'font-semibold');
+            activeBtn.classList.remove('border-transparent', 'text-slate-500', 'font-medium');
+
+            // Update konten tab
+            document.querySelectorAll('.editor-tab-content').forEach(content => {
+                content.classList.add('hidden');
+            });
+            document.getElementById(`tab-content-${tabName}`).classList.remove('hidden');
+        }
+
+        // --- NAVIGASI MOBILE (EDITOR VS PREVIEW) ---
+        function switchMobileView(view) {
+            const editorPanel = document.getElementById('editor-panel');
+            const previewWrapper = document.getElementById('preview-wrapper');
+            const btnEditor = document.getElementById('mobile-tab-editor');
+            const btnPreview = document.getElementById('mobile-tab-preview');
+
+            if (view === 'editor') {
+                editorPanel.classList.remove('hidden');
+                previewWrapper.classList.add('hidden', 'lg:flex');
+                btnEditor.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition';
+                btnPreview.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+            } else {
+                editorPanel.classList.add('hidden', 'lg:flex');
+                previewWrapper.classList.remove('hidden');
+                previewWrapper.classList.add('flex');
+                btnPreview.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition';
+                btnEditor.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+                autoFitPreviewScale();
+            }
+        }
+
+        // --- ZOOM & AUTO-SCALE PREVIEW KERTAS A4 ---
+        function adjustZoom(delta) {
+            currentZoom = Math.min(1.3, Math.max(0.4, +(currentZoom + delta).toFixed(2)));
+            applyZoom();
+        }
+
+        function applyZoom() {
+            const scaler = document.getElementById('preview-scaler');
+            scaler.style.transform = `scale(${currentZoom})`;
+            document.getElementById('zoom-level-text').textContent = `${Math.round(currentZoom * 100)}%`;
+        }
+
+        function autoFitPreviewScale() {
+            const wrapper = document.getElementById('preview-wrapper');
+            if (!wrapper || wrapper.offsetParent === null) return;
+            const availableWidth = wrapper.clientWidth - 32; // padding
+            const a4WidthPx = 794; // 210mm dalam px (96dpi)
+            if (availableWidth < a4WidthPx) {
+                currentZoom = +(availableWidth / a4WidthPx).toFixed(2);
+            } else {
+                currentZoom = 0.92;
+            }
+            applyZoom();
+        }
+
+        // --- MODAL RESET & KOSONGKAN FORM ---
+        function openResetModal() {
+            const modal = document.getElementById('reset-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeResetModal() {
+            const modal = document.getElementById('reset-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function confirmResetData() {
+            cvData = {
+                theme: cvData.theme,
+                photo: '',
+                photoShape: 'rounded',
+                nama: '',
+                posisi: '',
+                telepon: '',
+                email: '',
+                alamat: '',
+                linkedin: '',
+                ringkasan: '',
+                experiences: [],
+                educations: [],
+                skills: [],
+                attachments: []
+            };
+            syncFormInputs();
+            renderAll();
+            closeResetModal();
+            showToast('Formulir telah dikosongkan. Silakan isi data Anda.', 'info');
+        }
+
+        // --- CETAK / SIMPAN KE PDF ---
+        function printCV() {
+            // Pastikan skala dikembalikan ke normal sesaat sebelum dialog print browser muncul
+            const scaler = document.getElementById('preview-scaler');
+            const prevTransform = scaler.style.transform;
+            scaler.style.transform = 'none';
+
+            setTimeout(() => {
+                window.print();
+                scaler.style.transform = prevTransform;
+            }, 100);
+        }
+
+        // --- TOAST NOTIFICATION HELPER ---
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgClass = type === 'success' ? 'bg-slate-900 text-white' : 'bg-slate-800 text-white';
+            const icon = type === 'success' ? '<i class="fa-solid fa-circle-check text-emerald-400"></i>' : '<i class="fa-solid fa-circle-info text-blue-400"></i>';
+
+            toast.className = `${bgClass} px-4 py-3 rounded-xl shadow-lg text-xs font-medium flex items-center gap-2.5 transform transition-all duration-300 translate-y-2 opacity-0`;
+            toast.innerHTML = `${icon}<span>${escapeHtml(message)}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // --- ESCAPE HTML UNTUK KEAMANAN XSS ---
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // --- INISIALISASI SAAT HALAMAN DIMUAT ---
+        window.addEventListener('DOMContentLoaded', () => {
+            loadDummyData(false);
+            autoFitPreviewScale();
+        });
+
+        window.addEventListener('resize', () => {
+            autoFitPreviewScale();
+        });
+    </script>
+</body>
+</html>
